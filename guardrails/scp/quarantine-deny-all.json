@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "QuarantineDenyEverythingExceptResponders",
+      "Effect": "Deny",
+      "Action": "*",
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/PlatformAutomation",
+            "arn:aws:iam::*:role/PlatformBreakGlass",
+            "arn:aws:iam::*:root"
+          ]
+        }
+      }
+    }
+  ]
+}

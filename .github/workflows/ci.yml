@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format
+        run: ruff format --check .
+
+      - name: SCPs are valid JSON
+        run: |
+          for f in guardrails/scp/*.json; do
+            python -m json.tool "$f" > /dev/null || { echo "invalid JSON: $f"; exit 1; }
+          done
+          python guardrails/validate_scps.py
+
+      - name: Pytest
+        run: pytest
+
+      - name: Detections run on the samples
+        run: |
+          python -m detect egress  --flows samples/flows.jsonl --threshold-gb 50
+          python -m detect iam     --cloudtrail samples/cloudtrail.jsonl --sessions samples/sessions.jsonl
+          python -m detect mining  --flows samples/flows.jsonl --cloudtrail samples/cloudtrail.jsonl
+          python -m detect smtp    --flows samples/flows.jsonl
+          python -m detect signups --signups samples/signups.jsonl

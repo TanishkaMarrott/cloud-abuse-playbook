@@ -1,0 +1,63 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyEditingPlatformNetworkAcls",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:CreateNetworkAclEntry",
+        "ec2:DeleteNetworkAcl",
+        "ec2:DeleteNetworkAclEntry",
+        "ec2:ReplaceNetworkAclEntry"
+      ],
+      "Resource": "arn:aws:ec2:*:*:network-acl/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/platform:managed": "true"
+        },
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/PlatformAutomation"
+        }
+      }
+    },
+    {
+      "Sid": "DenySwappingNetworkAclsOnSubnets",
+      "Effect": "Deny",
+      "Action": "ec2:ReplaceNetworkAclAssociation",
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/PlatformAutomation"
+        }
+      }
+    },
+    {
+      "Sid": "DenyTamperingWithPlatformTag",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:CreateTags",
+        "ec2:DeleteTags"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "aws:TagKeys": "platform:managed"
+        },
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/PlatformAutomation"
+        }
+      }
+    },
+    {
+      "Sid": "DenySesProductionAccessRequests",
+      "Effect": "Deny",
+      "Action": "ses:PutAccountDetails",
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/PlatformAutomation"
+        }
+      }
+    }
+  ]
+}
