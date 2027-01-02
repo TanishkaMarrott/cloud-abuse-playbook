@@ -10,8 +10,10 @@ import json
 import sys
 from collections.abc import Sequence
 
+from .asff import ACCOUNT, asff_batches
 from .common import Finding, read_jsonl, sort_findings
 from .egress import detect_egress
+from .guardduty import triage_guardduty
 from .iam import DEFAULT_PROTECTED_ROLES, DEFAULT_TRUSTED_ROLES, detect_iam
 from .mining import detect_gpu_launches, detect_pool_connections
 from .signups import detect_signup_bursts
@@ -27,7 +29,11 @@ def _read_lines(path: str | None) -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--format", choices=["table", "json"], default="table")
+    common.add_argument("--format", choices=["table", "json", "asff"], default="table")
+    common.add_argument(
+        "--asff-account", metavar="ID", help="account that imports into Security Hub (asff only)"
+    )
+    common.add_argument("--asff-region", metavar="REGION", help="Security Hub region (asff only)")
     common.add_argument(
         "--fail-on-findings", action="store_true", help="exit with status 1 if anything is found"
     )
@@ -67,7 +73,21 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--window-hours", type=int, default=24)
     g.add_argument("--min-signups", type=int, default=10)
     g.add_argument("--known-domains", help="file with one trusted domain per line")
+
+    d = add("guardduty", "map GuardDuty findings to the patterns and runbooks here")
+    d.add_argument("--findings", required=True, help="GuardDuty findings, JSON lines")
     return p
+
+
+def check_asff_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.format != "asff":
+        return
+    if args.detector == "guardduty":
+        parser.error("guardduty: GuardDuty sends its findings to Security Hub itself; use json")
+    if not args.asff_account or not args.asff_region:
+        parser.error("--format asff needs --asff-account and --asff-region")
+    if not ACCOUNT.fullmatch(args.asff_account):
+        parser.error("--asff-account must be a 12-digit AWS account ID")
 
 
 def run(args: argparse.Namespace) -> list[Finding]:
@@ -105,6 +125,11 @@ def run(args: argparse.Namespace) -> list[Finding]:
             min_signups=args.min_signups,
             known_domains=_read_lines(args.known_domains),
         )
+    if args.detector == "guardduty":
+        mapped, unmapped = triage_guardduty(read_jsonl(args.findings))
+        for kind, n in sorted(unmapped.items()):
+            print(f"not covered by this playbook: {kind} (x{n})", file=sys.stderr)
+        return mapped
     raise SystemExit(f"unknown detector {args.detector}")
 
 
@@ -119,11 +144,16 @@ def render_table(findings: list[Finding]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    check_asff_args(parser, args)
     findings = sort_findings(run(args))
     if args.format == "json":
         for f in findings:
             print(json.dumps(f.to_dict(), sort_keys=True))
+    elif args.format == "asff":
+        for batch in asff_batches(findings, args.asff_account, args.asff_region):
+            print(json.dumps(batch, sort_keys=True))
     else:
         print(render_table(findings))
     return 1 if findings and args.fail_on_findings else 0

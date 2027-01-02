@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2}
+SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 # Address space we treat as "inside" the platform. Everything else counts as
 # the internet. We deliberately do NOT use ipaddress.is_private: Python marks

@@ -14,6 +14,9 @@ What is here:
   on what it costs you.
 - **Runbooks**: triage, contain, eradicate, recover, lessons, for each pattern,
   including how to regain an account whose admin role was tampered with.
+- **GuardDuty and Security Hub**: a [mapping](docs/guardduty-and-security-hub.md)
+  of GuardDuty finding types to these patterns and runbooks, and an export of
+  this repo's findings to Security Hub (ASFF).
 - **Synthetic samples and tests**: every detection is tested against true
   positives and benign look-alikes.
 
@@ -59,24 +62,23 @@ python -m detect iam     --cloudtrail samples/cloudtrail.jsonl --sessions sample
 python -m detect mining  --flows samples/flows.jsonl --cloudtrail samples/cloudtrail.jsonl
 python -m detect smtp    --flows samples/flows.jsonl --min-destinations 20
 python -m detect signups --signups samples/signups.jsonl
+python -m detect guardduty --findings docs/examples/guardduty.jsonl   # triage GuardDuty findings
 ```
 
 Example output:
 
 ```text
-$ python -m detect iam --cloudtrail samples/cloudtrail.jsonl --sessions samples/sessions.jsonl
+$ python -m detect signups --signups samples/signups.jsonl
 SEVERITY  RULE                          ENTITY                                            SUMMARY
-HIGH      persistence_credential        777788889999:role/SandboxUser                     role/SandboxUser called CreateUser for user backup-admin, within 30 min of session end
-HIGH      persistence_credential        777788889999:role/SandboxUser                     role/SandboxUser called CreateAccessKey for user backup-admin, within 30 min of session end
-HIGH      protected_role_modified       777788889999:role/SandboxUser                     role/SandboxUser called UpdateAssumeRolePolicy on protected role OrganizationAccountAccessRole
-HIGH      foreign_trust                 777788889999:role/SandboxUser                     role/SandboxUser made role OrganizationAccountAccessRole assumable by ['999988887777']
-HIGH      activity_after_session        777788889999:user/backup-admin                    user/backup-admin made 5 API calls while no session was active
-MEDIUM    protected_role_attempt        777788889999:role/SandboxUser                     role/SandboxUser called DeleteRole on protected role PlatformAutomation (failed: AccessDenied)
+HIGH      new_domain_burst              quickinbox-x7.example                             60 sign-ups from quickinbox-x7.example within 24 h; domain first seen 2026-03-02
+MEDIUM    new_domain_burst              tmpbox-r4.test                                    30 sign-ups from tmpbox-r4.test within 24 h; domain first seen 2026-03-02
 
-6 finding(s). Use --format json for evidence.
+2 finding(s). Use --format json for evidence.
 ```
 
 Useful flags (put them after the subcommand): `--format json` prints one finding per line with its evidence;
+`--format asff` prints Security Hub batches (see
+[GuardDuty and Security Hub](docs/guardduty-and-security-hub.md));
 `--fail-on-findings` exits with status 1 when anything is found, for use in a
 scheduled job or as a gate before an account is handed out again. Each
 subcommand has `--help`.
@@ -103,7 +105,8 @@ that every SCP is valid JSON with the expected structure.
 ```text
 detections/
   athena/              Athena (Trino) SQL; the table schema is documented at the top of each file
-  python/detect/       stdlib-only detections: python -m detect <egress|iam|mining|smtp|signups>
+  python/detect/       stdlib-only detections: python -m detect <egress|iam|mining|smtp|signups|guardduty>
+docs/                  GuardDuty and Security Hub mapping, example findings
 guardrails/
   scp/                 example SCPs (*.json), each with a note on trade-offs (*.md)
   validate_scps.py     JSON and structure checks, size limit

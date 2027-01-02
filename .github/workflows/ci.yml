@@ -43,3 +43,4 @@ jobs:
           python -m detect mining  --flows samples/flows.jsonl --cloudtrail samples/cloudtrail.jsonl
           python -m detect smtp    --flows samples/flows.jsonl
           python -m detect signups --signups samples/signups.jsonl
+          python -m detect guardduty --findings docs/examples/guardduty.jsonl

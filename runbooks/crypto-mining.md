@@ -7,8 +7,9 @@ GPU launches the lab does not need, launches in unusual regions.
 
 Detections: `python -m detect mining` (`pool_port_connection`,
 `gpu_instance_launch`), `mining_pool_connections.sql`, `mining_gpu_launches.sql`.
-Cloud-native detectors (for example GuardDuty's crypto-currency finding types)
-are a good second source; check whether they agree.
+GuardDuty's crypto-currency finding types are a good second source; check
+whether they agree. The types are listed in
+[GuardDuty and Security Hub](../docs/guardduty-and-security-hub.md).
 
 ## 1. Triage (target: 10 minutes)
 
